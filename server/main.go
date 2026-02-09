@@ -51,8 +51,10 @@ func main() {
 		r.Get("/users", handlers.ListUsers)
 		r.Put("/users/{id}/role", handlers.UpdateUserRole)
 
+		// Timesheets
 		r.Get("/timesheets", handlers.ListTimesheets)
 		r.Post("/timesheets", handlers.CreateTimesheet)
+		r.Post("/timesheets/submit", handlers.SubmitTimesheets) // New
 
 		r.Get("/sprints", handlers.ListSprints)
 		r.Post("/sprints", handlers.CreateSprint)
@@ -60,8 +62,19 @@ func main() {
 		r.Get("/tasks", handlers.ListTasks)
 		r.Post("/tasks", handlers.CreateTask)
 		r.Put("/tasks/{id}/status", handlers.UpdateTaskStatus)
+		r.Put("/tasks/{id}/assign", handlers.UpdateTaskAssignee)
 
-		r.Get("/dashboard/stats", handlers.GetDashboardStats)
+
+		// Leaves
+		r.Post("/leaves/config", handlers.SetLeaveQuota)
+		r.Get("/leaves/balance", handlers.GetLeaveBalance)
+		r.Post("/leaves/request", handlers.RequestLeave)
+		r.Get("/leaves/requests", handlers.ListLeaveRequests) // Admin sees all, User sees own (param)
+		r.Put("/leaves/{id}/status", handlers.UpdateLeaveStatus)
+
+		// Timesheet Review
+		// r.Get("/timesheets/user/{userId}", handlers.ListUserTimesheets) // Re-use ListTimesheets with filter?
+		// We can reuse ListTimesheets if we add user_id filter support there.
 	})
 
 	log.Printf("Server starting on port %s", port)

@@ -1,7 +1,6 @@
 package handlers
 
 import (
-	"database/sql"
 	"encoding/json"
 	"net/http"
 	"strconv"
@@ -72,15 +71,13 @@ func ListTasks(w http.ResponseWriter, r *http.Request) {
 		FROM tasks t 
 		LEFT JOIN users u ON t.assignee_id = u.id`
 	
-	var finalRows *sql.Rows
-	var err error
-
-	if sprintID == "" {
-		finalRows, err = db.DB.Query(query)
-	} else {
-		finalRows, err = db.DB.Query(query, sprintID)
+	var args []any
+	if sprintID != "" {
+		query += " WHERE t.sprint_id = ?"
+		args = append(args, sprintID)
 	}
-
+	
+	finalRows, err := db.DB.Query(query, args...)
 	if err != nil {
 		http.Error(w, err.Error(), http.StatusInternalServerError)
 		return
@@ -147,5 +144,23 @@ func UpdateTaskStatus(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	w.WriteHeader(http.StatusOK)
+}
+
+func UpdateTaskAssignee(w http.ResponseWriter, r *http.Request) {
+	id := chi.URLParam(r, "id")
+	var req struct {
+		AssigneeID int `json:"assignee_id"`
+	}
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		http.Error(w, err.Error(), http.StatusBadRequest)
+		return
+	}
+
+	_, err := db.DB.Exec("UPDATE tasks SET assignee_id = ? WHERE id = ?", req.AssigneeID, id)
+	if err != nil {
+		http.Error(w, err.Error(), http.StatusInternalServerError)
+		return
+	}
 	w.WriteHeader(http.StatusOK)
 }

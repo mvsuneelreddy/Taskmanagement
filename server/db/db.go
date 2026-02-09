@@ -56,10 +56,31 @@ func createTables() {
         description TEXT,
         FOREIGN KEY (user_id) REFERENCES users(id)
     );
+
+    CREATE TABLE IF NOT EXISTS leave_quotas (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        role TEXT UNIQUE NOT NULL,
+        period TEXT NOT NULL,
+        total_days INTEGER NOT NULL
+    );
+
+    CREATE TABLE IF NOT EXISTS leave_requests (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        user_id INTEGER,
+        start_date DATETIME NOT NULL,
+        end_date DATETIME NOT NULL,
+        reason TEXT,
+        status TEXT DEFAULT 'pending',
+        FOREIGN KEY (user_id) REFERENCES users(id)
+    );
     `
 
 	_, err := DB.Exec(query)
 	if err != nil {
 		log.Fatal(err)
 	}
+
+    // Migration: Add status to time_entries if not exists
+    // We ignore error here as it might fail if column exists, which is acceptable for this prototype
+    DB.Exec("ALTER TABLE time_entries ADD COLUMN status TEXT DEFAULT 'draft'")
 }

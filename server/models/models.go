@@ -33,6 +33,7 @@ type TimeEntry struct {
 	Date        time.Time `json:"date"`
 	Hours       float64   `json:"hours"`
 	Description string    `json:"description"`
+	Status      string    `json:"status"` // draft, submitted, approved, rejected
 }
 
 // Auth Requests

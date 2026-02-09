@@ -6,7 +6,8 @@ import {
     Calendar,
     Layers,
     LogOut,
-    Settings
+    Settings,
+    CheckCircle
 } from 'lucide-react';
 import clsx from 'clsx';
 
@@ -17,8 +18,11 @@ export default function Sidebar() {
     const links = [
         { name: 'Dashboard', path: '/dashboard', icon: LayoutDashboard, adminOnly: true },
         { name: 'Directory', path: '/directory', icon: Users, adminOnly: true },
+        { name: 'Leave Admin', path: '/admin/leaves', icon: Settings, adminOnly: true },
+        { name: 'Team Timesheets', path: '/admin/timesheets', icon: Calendar, adminOnly: true },
         { name: 'Sprints', path: '/sprints', icon: Layers, adminOnly: false },
-        { name: 'Timesheets', path: '/timesheets', icon: Calendar, adminOnly: false },
+        { name: 'My Timesheets', path: '/timesheets', icon: Calendar, adminOnly: false },
+        { name: 'Time Off', path: '/leaves', icon: CheckCircle, adminOnly: false },
     ];
 
     return (

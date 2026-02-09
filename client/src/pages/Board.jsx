@@ -1,182 +1,157 @@
 import { useState, useEffect } from 'react';
-import { useSearchParams } from 'react-router-dom';
 import axios from 'axios';
-import { Plus, MoreHorizontal } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
+import { useSearchParams } from 'react-router-dom';
+import { Plus, MoreHorizontal, User as UserIcon } from 'lucide-react';
+import clsx from 'clsx';
+
+const COLUMNS = [
+    { id: 'todo', title: 'To Do', color: 'bg-gray-100', text: 'text-gray-600' },
+    { id: 'in_progress', title: 'In Progress', color: 'bg-blue-100', text: 'text-blue-600' },
+    { id: 'done', title: 'Done', color: 'bg-green-100', text: 'text-green-600' }
+];
 
 export default function Board() {
-    const [searchParams] = useSearchParams();
-    const sprintId = searchParams.get('sprint');
     const [tasks, setTasks] = useState([]);
-    const [loading, setLoading] = useState(true);
+    const [users, setUsers] = useState([]); // For assignment dropdown
+    const [searchParams] = useSearchParams();
+    const sprintId = searchParams.get('sprint_id');
     const { user } = useAuth();
-
-    // New Task State
-    const [showModal, setShowModal] = useState(false);
-    const [newTaskTitle, setNewTaskTitle] = useState('');
-    const [newTaskDesc, setNewTaskDesc] = useState('');
+    const isAdmin = user?.role === 'admin';
 
     useEffect(() => {
-        if (sprintId) {
-            fetchTasks();
+        fetchTasks();
+        if (isAdmin) {
+            fetchUsers();
         }
     }, [sprintId]);
 
     const fetchTasks = async () => {
         try {
-            const res = await axios.get(`http://localhost:8080/api/tasks?sprint_id=${sprintId}`);
+            const url = sprintId
+                ? `http://localhost:8080/api/tasks?sprint_id=${sprintId}`
+                : `http://localhost:8080/api/tasks`;
+            const res = await axios.get(url);
             setTasks(res.data);
-        } catch (e) {
-            console.error(e);
-        } finally {
-            setLoading(false);
+        } catch (error) {
+            console.error("Failed to fetch tasks", error);
         }
     };
 
-    const updateTaskStatus = async (taskId, newStatus) => {
+    const fetchUsers = async () => {
+        try {
+            const res = await axios.get('http://localhost:8080/api/users');
+            setUsers(res.data);
+        } catch (error) {
+            console.error("Failed to fetch users");
+        }
+    };
+
+    const handleDragStart = (e, taskId) => {
+        e.dataTransfer.setData('taskId', taskId);
+    };
+
+    const handleDrop = async (e, status) => {
+        const taskId = e.dataTransfer.getData('taskId');
+        if (!taskId) return;
+
         // Optimistic Update
-        const originalTasks = [...tasks];
-        setTasks(tasks.map(t => t.id === taskId ? { ...t, status: newStatus } : t));
+        setTasks(prev => prev.map(t => t.id === parseInt(taskId) ? { ...t, status } : t));
 
         try {
-            await axios.put(`http://localhost:8080/api/tasks/${taskId}/status`, { status: newStatus });
-        } catch (e) {
-            console.error(e);
-            setTasks(originalTasks); // Revert on fail
+            await axios.put(`http://localhost:8080/api/tasks/${taskId}/status`, { status });
+        } catch (error) {
+            console.error("Failed to update status");
+            fetchTasks(); // Revert on error
         }
     };
 
-    const createTask = async (e) => {
-        e.preventDefault();
+    const handleAssign = async (taskId, assigneeId) => {
         try {
-            await axios.post('http://localhost:8080/api/tasks', {
-                title: newTaskTitle,
-                description: newTaskDesc,
-                sprint_id: parseInt(sprintId),
-                assignee_id: user.id
-            });
-            setShowModal(false);
-            setNewTaskTitle('');
-            setNewTaskDesc('');
-            fetchTasks();
-        } catch (e) {
-            alert("Failed to create task");
+            await axios.put(`http://localhost:8080/api/tasks/${taskId}/assign`, { assignee_id: parseInt(assigneeId) });
+            fetchTasks(); // Refresh to see updated name
+        } catch (error) {
+            alert("Failed to assign user");
         }
     };
 
-    // Drag and Drop Handlers
-    const onDragStart = (e, taskId) => {
-        e.dataTransfer.setData("taskId", taskId);
-    };
-
-    const onDragOver = (e) => {
-        e.preventDefault();
-    };
-
-    const onDrop = (e, status) => {
-        const taskId = parseInt(e.dataTransfer.getData("taskId"));
-        updateTaskStatus(taskId, status);
-    };
-
-    const columns = [
-        { id: 'todo', label: 'To Do', color: 'border-blue-500' },
-        { id: 'in-progress', label: 'In Progress', color: 'border-amber-500' },
-        { id: 'done', label: 'Done', color: 'border-green-500' }
-    ];
-
-    if (!sprintId) return <div className="p-8 text-center text-secondary-500">Please select a sprint from the Sprints page.</div>;
+    const getColumnTasks = (status) => tasks.filter(t => t.status === status);
 
     return (
-        <div className="h-full flex flex-col">
+        <div className="h-[calc(100vh-8rem)] flex flex-col">
             <div className="flex justify-between items-center mb-6">
-                <div>
-                    <h1 className="text-2xl font-bold text-secondary-900">Sprint Board</h1>
-                    <p className="text-secondary-500">Track tasks and progress.</p>
-                </div>
-                <button
-                    onClick={() => setShowModal(true)}
-                    className="flex items-center gap-2 bg-primary-600 hover:bg-primary-700 text-white px-4 py-2 rounded-lg font-medium shadow-lg shadow-primary-500/30"
-                >
-                    <Plus size={18} />
-                    Add Issue
-                </button>
+                <h1 className="text-2xl font-bold text-secondary-900">
+                    {sprintId ? 'Sprint Board' : 'Backlog Board'}
+                </h1>
+                {/* Add filters or actions here if needed */}
             </div>
 
-            <div className="flex-1 overflow-x-auto">
-                <div className="flex gap-6 h-full min-w-[1000px]">
-                    {columns.map(col => (
-                        <div
-                            key={col.id}
-                            className="flex-1 bg-gray-50 rounded-2xl p-4 flex flex-col h-full border border-gray-100"
-                            onDragOver={onDragOver}
-                            onDrop={(e) => onDrop(e, col.id)}
-                        >
-                            <div className={`flex justify-between items-center mb-4 pl-3 border-l-4 ${col.color}`}>
-                                <h3 className="font-bold text-secondary-900">{col.label}</h3>
-                                <span className="bg-white text-secondary-500 text-xs font-bold px-2 py-1 rounded-md border border-gray-100">
-                                    {tasks.filter(t => t.status === col.id).length}
+            <div className="flex-1 flex gap-6 overflow-x-auto pb-4">
+                {COLUMNS.map(col => (
+                    <div
+                        key={col.id}
+                        className="flex-1 min-w-[300px] bg-gray-50 rounded-2xl p-4 flex flex-col border border-gray-100"
+                        onDragOver={(e) => e.preventDefault()}
+                        onDrop={(e) => handleDrop(e, col.id)}
+                    >
+                        <div className="flex items-center justify-between mb-4 px-2">
+                            <div className="flex items-center gap-2">
+                                <span className={clsx("w-2 h-2 rounded-full", col.color.replace('bg-', 'bg-').replace('100', '500'))} />
+                                <h3 className="font-bold text-secondary-900">{col.title}</h3>
+                                <span className="bg-white px-2 py-0.5 rounded-md text-xs font-bold text-secondary-400 border border-gray-100">
+                                    {getColumnTasks(col.id).length}
                                 </span>
                             </div>
-
-                            <div className="flex-1 overflow-y-auto space-y-3">
-                                {tasks.filter(t => t.status === col.id).map(task => (
-                                    <div
-                                        key={task.id}
-                                        draggable
-                                        onDragStart={(e) => onDragStart(e, task.id)}
-                                        className="bg-white p-4 rounded-xl shadow-sm border border-gray-100 cursor-grab active:cursor-grabbing hover:shadow-md transition-all group"
-                                    >
-                                        <div className="flex justify-between items-start mb-2">
-                                            <span className="text-xs font-bold text-secondary-400">TASK-{task.id}</span>
-                                            <button className="text-secondary-300 hover:text-secondary-600">
-                                                <MoreHorizontal size={16} />
-                                            </button>
-                                        </div>
-                                        <h4 className="font-medium text-secondary-900 mb-2 leading-snug">{task.title}</h4>
-                                        <div className="flex items-center justify-between mt-3">
-                                            <div className="w-6 h-6 rounded-full bg-primary-100 text-primary-600 flex items-center justify-center text-xs font-bold border border-white ring-1 ring-gray-100">
-                                                {task.assignee_name?.[0] || 'U'}
-                                            </div>
-                                        </div>
-                                    </div>
-                                ))}
-                            </div>
+                            <MoreHorizontal size={16} className="text-secondary-400 cursor-pointer hover:text-secondary-600" />
                         </div>
-                    ))}
-                </div>
-            </div>
 
-            {showModal && (
-                <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50">
-                    <div className="bg-white p-8 rounded-2xl w-full max-w-md">
-                        <h2 className="text-xl font-bold mb-6">Create New Issue</h2>
-                        <form onSubmit={createTask} className="space-y-4">
-                            <div>
-                                <label className="block text-sm font-medium text-secondary-700 mb-1">Title</label>
-                                <input
-                                    className="w-full border p-2 rounded-lg"
-                                    value={newTaskTitle}
-                                    onChange={(e) => setNewTaskTitle(e.target.value)}
-                                    required
-                                />
-                            </div>
-                            <div>
-                                <label className="block text-sm font-medium text-secondary-700 mb-1">Description</label>
-                                <textarea
-                                    className="w-full border p-2 rounded-lg"
-                                    rows="3"
-                                    value={newTaskDesc}
-                                    onChange={(e) => setNewTaskDesc(e.target.value)}
-                                />
-                            </div>
-                            <div className="flex gap-4 pt-2">
-                                <button type="button" onClick={() => setShowModal(false)} className="flex-1 py-2 text-gray-500">Cancel</button>
-                                <button type="submit" className="flex-1 bg-primary-600 text-white py-2 rounded-lg">Create</button>
-                            </div>
-                        </form>
+                        <div className="flex-1 overflow-y-auto space-y-3">
+                            {getColumnTasks(col.id).map(task => (
+                                <div
+                                    key={task.id}
+                                    draggable
+                                    onDragStart={(e) => handleDragStart(e, task.id)}
+                                    className="bg-white p-4 rounded-xl shadow-sm border border-gray-100 hover:shadow-md transition-shadow cursor-move group"
+                                >
+                                    <h4 className="font-semibold text-secondary-900 mb-1">{task.title}</h4>
+                                    <p className="text-sm text-secondary-500 line-clamp-2 mb-3">{task.description}</p>
+
+                                    <div className="flex items-center justify-between mt-3 pt-3 border-t border-gray-50">
+                                        <div className="flex items-center gap-2">
+                                            {task.assignee_name ? (
+                                                <div className="flex items-center gap-1.5 bg-blue-50 text-blue-700 px-2 py-1 rounded-md text-xs font-medium">
+                                                    <div className="w-4 h-4 rounded-full bg-blue-200 flex items-center justify-center text-[8px] font-bold">
+                                                        {task.assignee_name[0]}
+                                                    </div>
+                                                    {task.assignee_name}
+                                                </div>
+                                            ) : (
+                                                <div className="text-xs text-gray-400 flex items-center gap-1">
+                                                    <UserIcon size={12} />
+                                                    Unassigned
+                                                </div>
+                                            )}
+                                        </div>
+
+                                        {isAdmin && (
+                                            <select
+                                                className="text-xs border border-gray-200 rounded px-1 py-0.5 outline-none focus:border-primary-500 bg-transparent opacity-0 group-hover:opacity-100 transition-opacity"
+                                                onChange={(e) => handleAssign(task.id, e.target.value)}
+                                                value={task.assignee_id || ""}
+                                            >
+                                                <option value="" disabled>Assign</option>
+                                                {users.map(u => (
+                                                    <option key={u.id} value={u.id}>{u.name}</option>
+                                                ))}
+                                            </select>
+                                        )}
+                                    </div>
+                                </div>
+                            ))}
+                        </div>
                     </div>
-                </div>
-            )}
+                ))}
+            </div>
         </div>
     );
 }

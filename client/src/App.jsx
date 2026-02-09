@@ -5,6 +5,9 @@ import Directory from './pages/Directory';
 import Timesheets from './pages/Timesheets';
 import Sprints from './pages/Sprints';
 import Board from './pages/Board';
+import LeaveDashboard from './pages/LeaveDashboard';
+import AdminLeavePanel from './pages/AdminLeavePanel';
+import TeamTimesheets from './pages/TeamTimesheets';
 import Layout from './components/layout/Layout';
 import { useAuth } from './context/AuthContext';
 
@@ -37,6 +40,9 @@ function App() {
         <Route path="/sprints" element={<Sprints />} />
         <Route path="/board" element={<Board />} />
         <Route path="/timesheets" element={<Timesheets />} />
+        <Route path="/admin/timesheets" element={<PrivateRoute adminOnly><TeamTimesheets /></PrivateRoute>} />
+        <Route path="/leaves" element={<LeaveDashboard />} />
+        <Route path="/admin/leaves" element={<PrivateRoute adminOnly><AdminLeavePanel /></PrivateRoute>} />
       </Route>
     </Routes>
   );
